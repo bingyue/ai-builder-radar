@@ -6,7 +6,11 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test \"scripts/**/*.test.ts\" \"src/**/*.test.ts\"",
+    "ingest": "node --env-file-if-exists=.env.local --import tsx scripts/ingest/cli.ts",
+    "ingest:dry": "node --env-file-if-exists=.env.local --import tsx scripts/ingest/cli.ts --dry-run"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.0",
@@ -27,6 +31,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.9",
     "tailwindcss": "^4",
+    "tsx": "^4.23.1",
     "typescript": "^5"
   }
 }
