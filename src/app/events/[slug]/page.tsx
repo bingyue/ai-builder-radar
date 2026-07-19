@@ -5,6 +5,8 @@ import { CATEGORIES, AUDIENCE_LABELS } from '@/types'
 import { formatFullDate, timeUntil, isExpired, getScoreStars } from '@/lib/utils'
 import EventCard from '@/components/EventCard'
 import SubscribeBanner from '@/components/SubscribeBanner'
+import { absoluteUrl, SITE } from '@/lib/site'
+import { breadcrumbJsonLd, eventJsonLd } from '@/lib/structured-data'
 
 export async function generateStaticParams() {
   return SEED_EVENTS.map((event) => ({ slug: event.slug }))
@@ -14,9 +16,25 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params
   const event = getEventBySlug(slug)
   if (!event) return { title: '活动未找到' }
+
+  const canonical = absoluteUrl(`/events/${event.slug}`)
   return {
     title: `${event.title} - AIBuilderRadar`,
     description: event.description,
+    alternates: { canonical },
+    openGraph: {
+      type: 'article' as const,
+      title: event.title,
+      description: event.description,
+      url: canonical,
+      siteName: SITE.name,
+      locale: SITE.locale,
+    },
+    twitter: {
+      card: 'summary_large_image' as const,
+      title: event.title,
+      description: event.description,
+    },
   }
 }
 
@@ -35,8 +53,22 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
   const expired = isExpired(event.registration_deadline)
   const relatedEvents = getEvents({ category: event.category, limit: 3 }).filter((e) => e.id !== event.id)
 
+  const jsonLd = [
+    eventJsonLd(event),
+    breadcrumbJsonLd([
+      { name: '首页', path: '/' },
+      { name: category?.label ?? '活动', path: `/${event.category}` },
+      { name: event.title, path: `/events/${event.slug}` },
+    ]),
+  ]
+
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+      {/* schema.org 结构化数据：让活动在搜索结果里显示为带日期地点的富媒体卡片 */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
         {/* Main Content */}
         <div className="lg:col-span-2 space-y-8">
