@@ -41,6 +41,18 @@ npm run dev
 npm run build
 ```
 
+## 常用命令
+
+| 命令 | 说明 |
+|------|------|
+| `npm run dev` | 本地开发 |
+| `npm run build` | 生产构建 |
+| `npm run lint` | ESLint 检查 |
+| `npm run typecheck` | TypeScript 类型检查 |
+| `npm test` | 单元测试（离线运行） |
+| `npm run ingest:dry` | 采集 AI 活动，只打印不写库 |
+| `npm run ingest` | 采集 AI 活动并写入 Supabase |
+
 ## 目录结构
 
 ```
@@ -65,10 +77,38 @@ src/
 │   ├── data.ts               # 种子数据 & 查询函数
 │   ├── supabase.ts           # Supabase 客户端
 │   └── utils.ts              # 工具函数
-└── types/
-    └── index.ts              # 类型定义
+├── types/
+│   └── index.ts              # 类型定义
+└── app/
+    ├── api/public/events/    # 公开只读 API
+    ├── feed.xml/             # RSS 订阅
+    ├── favorites/            # 我的收藏（localStorage）
+    ├── sitemap.ts            # sitemap.xml
+    └── robots.ts             # robots.txt
+scripts/
+└── ingest/                   # AI 活动采集器（见 doc/ingest.md）
+    ├── cli.ts                # 命令行入口
+    ├── index.ts              # 采集流程编排
+    ├── normalize.ts          # 原始数据 → Event 结构
+    ├── dedupe.ts             # 三层去重
+    ├── sources/              # 各信息源适配器
+    └── sinks/supabase.ts     # 写入 Supabase
 supabase/
-└── schema.sql                # 数据库结构（在 Supabase 中执行）
+├── schema.sql                # 数据库结构（在 Supabase 中执行）
+└── migrations/               # 增量迁移
+```
+
+## 三轨分发
+
+除网站外，活动数据还通过两个渠道对外提供，方便订阅器和 Agent 直接消费：
+
+| 渠道 | 地址 | 说明 |
+|------|------|------|
+| RSS | `/feed.xml` | 最近可报名的 50 个活动 |
+| API | `/api/public/events` | 只读 JSON，支持 `category` / `region` / `audience` / `online` / `q` / `sort` / `take` |
+
+```bash
+curl 'https://aibuilderradar.com/api/public/events?category=hackathon&region=domestic&take=10'
 ```
 
 ## 活动数据结构
@@ -94,8 +134,23 @@ supabase/
 
 1. 在 [Supabase](https://app.supabase.com) 创建项目
 2. 执行 `supabase/schema.sql` 建立数据库结构
-3. 在 `.env.local` 配置连接信息
-4. 修改 `src/lib/data.ts` 中的查询函数改为 Supabase 查询
+3. 执行 `supabase/migrations/0001_add_event_source_columns.sql` 补充采集来源字段
+4. 在 `.env.local` 配置连接信息
+5. 修改 `src/lib/data.ts` 中的查询函数改为 Supabase 查询
+
+### 方式3：自动采集
+
+从天池、DataFountain、MLH、Devfolio 等公开信息源自动抓取 AI 活动，
+转换成 `Event` 结构并去重写库：
+
+```bash
+npm run ingest:dry   # 先预览，不写库
+npm run ingest       # 确认后写入 Supabase
+```
+
+未配置 Supabase 环境变量时会自动进入 dry-run 模式。完整说明见 **[doc/ingest.md](doc/ingest.md)**。
+
+> 采集器不会自动生成「越哥点评」和首页推荐位——主观判断是平台的核心差异化，这两个字段留给人工。
 
 ## 商业化路径
 

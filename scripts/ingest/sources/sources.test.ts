@@ -4,9 +4,16 @@ import { fileURLToPath } from 'node:url'
 import { describe, it } from 'node:test'
 import { parseDevfolioResponse, type DevfolioResponse } from './devfolio'
 import { cleanPrize, parseDateRange, toRawEvent } from './devpost'
-import { currentSeason, mlhSeasonUrl, parseMlhEvents } from './mlh'
+import { currentSeason, mlhSeasonUrl, parseMlhPage } from './mlh'
 
 const fixture = (name: string) => fileURLToPath(new URL(`../__fixtures__/${name}`, import.meta.url))
+
+/** 把 JSON 快照包回页面里，让测试走与线上完全相同的提取路径 */
+async function mlhFixtureHtml(): Promise<string> {
+  const json = await readFile(fixture('mlh-page.json'), 'utf-8')
+  const escaped = json.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+  return `<html><body><script data-page="app" type="application/json">${escaped}</script></body></html>`
+}
 
 describe('devpost: parseDateRange', () => {
   it('解析年份只出现在末尾的区间', () => {
@@ -132,12 +139,12 @@ describe('devfolio: parseDevfolioResponse', () => {
   })
 })
 
-describe('mlh: parseMlhEvents', () => {
-  it('从真实赛季页快照解析活动', async () => {
-    const html = await readFile(fixture('mlh-season.html'), 'utf-8')
-    const events = parseMlhEvents(html)
+describe('mlh: parseMlhPage', () => {
+  it('从真实 Inertia 数据快照解析活动', async () => {
+    const html = await mlhFixtureHtml()
+    const events = parseMlhPage(html)
 
-    assert.equal(events.length, 3, '只解析 Upcoming Events 段落')
+    assert.equal(events.length, 3, '只解析 upcomingEvents')
     for (const event of events) {
       assert.equal(event.source, 'mlh')
       assert.ok(event.title)
@@ -148,21 +155,31 @@ describe('mlh: parseMlhEvents', () => {
     }
   })
 
-  it('跳过 Past Events 段落里的已结束活动', async () => {
-    const html = await readFile(fixture('mlh-season.html'), 'utf-8')
-    const titles = parseMlhEvents(html).map((e) => e.title)
-    assert.ok(!titles.includes('cuHacking'), 'cuHacking 位于 Past Events，不应被收录')
+  it('不收录 pastEvents 里的已结束场次', async () => {
+    const page = JSON.parse(await readFile(fixture('mlh-page.json'), 'utf-8'))
+    const pastName = page.props.pastEvents[0].name
+    const titles = parseMlhPage(await mlhFixtureHtml()).map((e) => e.title)
+    assert.ok(!titles.includes(pastName), `${pastName} 属于 pastEvents，不应被收录`)
   })
 
-  it('识别线上活动', async () => {
-    const html = await readFile(fixture('mlh-season.html'), 'utf-8')
-    const online = parseMlhEvents(html).find((e) => e.is_online)
+  it('按 formatType 判定线上线下', async () => {
+    const events = parseMlhPage(await mlhFixtureHtml())
+    const online = events.find((e) => e.is_online)
     assert.ok(online, '快照中应至少有一场线上活动')
     assert.equal(online.location, '线上')
+    assert.equal(online.country_code, undefined, '线上活动的占位地址不应写入国家码')
+
+    const offline = events.find((e) => !e.is_online)
+    assert.ok(offline, '快照中应至少有一场线下活动')
+    assert.ok(offline.location)
   })
 
-  it('没有活动锚点时返回空数组', () => {
-    assert.deepEqual(parseMlhEvents('<html><body>nothing</body></html>'), [])
+  it('页面里没有 Inertia 数据时返回空数组', () => {
+    assert.deepEqual(parseMlhPage('<html><body>nothing</body></html>'), [])
+  })
+
+  it('Inertia 数据不是合法 JSON 时返回空数组而不抛错', () => {
+    assert.deepEqual(parseMlhPage('<script data-page="app">{ broken</script>'), [])
   })
 })
 
@@ -177,6 +194,6 @@ describe('mlh: 赛季推算', () => {
   })
 
   it('拼出赛季页地址', () => {
-    assert.equal(mlhSeasonUrl(2027), 'https://mlh.io/seasons/2027/events')
+    assert.equal(mlhSeasonUrl(2027), 'https://www.mlh.com/seasons/2027/events')
   })
 })

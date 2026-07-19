@@ -1,9 +1,11 @@
 import { writeFile } from 'node:fs/promises'
 import { dedupeBatch, splitAgainstExisting } from './dedupe'
 import { isAiRelated, normalize, NormalizeError } from './normalize'
+import { dataFountainSource } from './sources/datafountain'
 import { devfolioSource } from './sources/devfolio'
 import { devpostSource } from './sources/devpost'
 import { mlhSource } from './sources/mlh'
+import { tianchiSource } from './sources/tianchi'
 import {
   createIngestClient,
   fetchExisting,
@@ -12,8 +14,17 @@ import {
 } from './sinks/supabase'
 import type { EventInsert, EventSource, RawEvent } from './types'
 
-/** 顺序即优先级：跨来源重复时保留靠前来源的版本 */
-export const ALL_SOURCES: EventSource[] = [devpostSource, devfolioSource, mlhSource]
+/**
+ * 顺序即优先级：跨来源重复时保留靠前来源的版本。
+ * 国内源排在前面——站点缺的就是国内活动，且它们的字段（报名截止、奖金）更全。
+ */
+export const ALL_SOURCES: EventSource[] = [
+  tianchiSource,
+  dataFountainSource,
+  devpostSource,
+  devfolioSource,
+  mlhSource,
+]
 
 export interface CliOptions {
   dryRun: boolean

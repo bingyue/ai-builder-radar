@@ -52,6 +52,13 @@ export default function Navbar() {
           {/* CTA */}
           <div className="flex items-center gap-3">
             <Link
+              href="/favorites"
+              className="hidden sm:flex items-center gap-1 text-sm text-gray-500 hover:text-amber-500 transition-colors px-2 py-2"
+            >
+              <span>★</span>
+              收藏
+            </Link>
+            <Link
               href="/subscribe"
               className="hidden sm:flex items-center gap-1.5 bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
             >

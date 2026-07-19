@@ -1,0 +1,104 @@
+{
+ "props": {
+  "upcomingEvents": [
+   {
+    "id": "019ef4ff-9b65-5a56-ee59-76f4f7d093ee",
+    "slug": "midnight-virtual-hackathon",
+    "name": "Midnight Virtual Hackathon",
+    "status": "in_progress",
+    "startsAt": "2026-07-17T05:00:00Z",
+    "endsAt": "2026-07-19T23:59:59Z",
+    "dateRange": "JUL 17 - 19",
+    "url": "/events/midnight-virtual-hackathon/prizes",
+    "location": "Everywhere, Worldwide",
+    "formatType": "digital",
+    "backgroundUrl": "https://mlhusercontent.com/backgrounds/events/019ef4ff-9b65-5a56-ee59-76f4f7d093ee/midnight-virtual-hackathon_e4f7b56007a3_medium.png",
+    "logoUrl": "https://mlhusercontent.com/logos/events/019ef4ff-9b65-5a56-ee59-76f4f7d093ee/midnight-virtual-hackathon_e5870f0f099c_small.png",
+    "websiteUrl": "https://events.mlh.com/events/14413-midnight-hackathon",
+    "region": null,
+    "customFields": {
+     "underserved_types": []
+    },
+    "venueAddress": {
+     "city": "FPH",
+     "state": "FPH",
+     "country": "US"
+    }
+   },
+   {
+    "id": "019e5081-a3ef-4cf6-6506-b6603973d593",
+    "slug": "hack-the-6ix-cf",
+    "name": "Hack the 6ix",
+    "status": "in_progress",
+    "startsAt": "2026-07-17T20:30:00Z",
+    "endsAt": "2026-07-19T20:00:00Z",
+    "dateRange": "JUL 17 - 19",
+    "url": "/events/hack-the-6ix-cf/prizes",
+    "location": "Toronto, Ontario",
+    "formatType": "physical",
+    "backgroundUrl": "https://mlhusercontent.com/backgrounds/events/019e5081-a3ef-4cf6-6506-b6603973d593/hack-the-6ix-cf_c8fbfcdeaa93_medium.png",
+    "logoUrl": "https://mlhusercontent.com/logos/events/019e5081-a3ef-4cf6-6506-b6603973d593/hack-the-6ix-cf_6d7bd1f65b31_small.png",
+    "websiteUrl": "https://hackthe6ix.com/",
+    "region": "AMER",
+    "customFields": {
+     "underserved_types": []
+    },
+    "venueAddress": {
+     "city": "Toronto",
+     "state": "Ontario",
+     "country": "CA"
+    }
+   },
+   {
+    "id": "019ed6c5-a0b3-a1a3-06e7-fde9f51d08d1",
+    "slug": "hexafalls-2",
+    "name": "Hexafalls 2",
+    "status": "pending",
+    "startsAt": "2026-07-24T15:01:00Z",
+    "endsAt": "2026-07-26T21:00:00Z",
+    "dateRange": "JUL 24 - 26",
+    "url": "/events/hexafalls-2/prizes",
+    "location": "Agarpara Kolkata, West Bengal",
+    "formatType": "physical",
+    "backgroundUrl": "https://mlhusercontent.com/backgrounds/events/019ed6c5-a0b3-a1a3-06e7-fde9f51d08d1/hexafalls-2_96b2b5eeba49_medium.png",
+    "logoUrl": "https://mlhusercontent.com/logos/events/019ed6c5-a0b3-a1a3-06e7-fde9f51d08d1/hexafalls-2_7011bcaede5e_small.png",
+    "websiteUrl": "https://hexafalls.org",
+    "region": "APAC",
+    "customFields": {
+     "underserved_types": []
+    },
+    "venueAddress": {
+     "city": "Agarpara Kolkata",
+     "state": "West Bengal",
+     "country": "IN"
+    }
+   }
+  ],
+  "pastEvents": [
+   {
+    "id": "019ef581-392e-c98e-bf89-5b9bedb910bf",
+    "slug": "cuhacking-49",
+    "name": "cuHacking",
+    "status": "ended",
+    "startsAt": "2026-07-10T21:00:00Z",
+    "endsAt": "2026-07-12T22:00:00Z",
+    "dateRange": "JUL 10 - 12",
+    "url": "/events/cuhacking-49/prizes",
+    "location": "Ottawa, Ontario",
+    "formatType": "physical",
+    "backgroundUrl": "https://mlhusercontent.com/backgrounds/events/019ef581-392e-c98e-bf89-5b9bedb910bf/cuhacking-49_893d1a01cacf_medium.png",
+    "logoUrl": "https://mlhusercontent.com/logos/events/019ef581-392e-c98e-bf89-5b9bedb910bf/cuhacking-49_c77255f5c065_small.png",
+    "websiteUrl": "https://www.cuhacking.ca",
+    "region": "AMER",
+    "customFields": {
+     "underserved_types": []
+    },
+    "venueAddress": {
+     "city": "Ottawa",
+     "state": "Ontario",
+     "country": "CA"
+    }
+   }
+  ]
+ }
+}

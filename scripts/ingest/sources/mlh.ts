@@ -2,15 +2,19 @@ import { fetchText } from '../http'
 import type { EventSource, FetchOptions, RawEvent, SourceResult } from '../types'
 
 /**
- * MLH 赛季页面用 schema.org 微数据标注活动（itemProp="startDate" 等）。
- * 相比 Tailwind 原子类名，微数据属性是语义契约，页面改版时更稳定，
- * 因此解析锚点选它而不是 class。
+ * MLH（Major League Hacking）赛季活动。
+ *
+ * 站点是 Inertia.js，整页数据以 JSON 形式内嵌在
+ * `<script data-page="app" type="application/json">` 里。
+ * 直接解析这份 JSON 比解析 HTML 稳得多——它是页面真正的数据源，
+ * 改版时字段名的变化频率远低于 DOM 结构。
+ *
+ * 注意必须请求 www.mlh.com：mlh.io 会返回 409 并带 x-inertia-location 跳转头。
  */
-const EVENT_ANCHOR = 'itemType="https://schema.org/Event"'
-const PAST_SECTION = /<h2[^>]*>\s*Past Events\s*<\/h2>/i
+const PAGE_DATA = /<script[^>]*data-page="app"[^>]*>([\s\S]*?)<\/script>/
 
 export function mlhSeasonUrl(season: number): string {
-  return `https://mlh.io/seasons/${season}/events`
+  return `https://www.mlh.com/seasons/${season}/events`
 }
 
 /** MLH 的赛季按学年划分，上半年仍属于上一赛季，年中之后翻到下一赛季 */
@@ -18,89 +22,110 @@ export function currentSeason(now: Date): number {
   return now.getUTCMonth() >= 5 ? now.getUTCFullYear() + 1 : now.getUTCFullYear()
 }
 
+interface MlhEvent {
+  id?: string
+  slug?: string
+  name?: string
+  startsAt?: string
+  endsAt?: string
+  /** digital = 纯线上，physical = 纯线下，hybrid = 混合 */
+  formatType?: string
+  location?: string
+  websiteUrl?: string
+  url?: string
+  status?: string
+  venueAddress?: {
+    city?: string
+    state?: string
+    country?: string
+  }
+}
+
+interface MlhPageData {
+  props?: {
+    upcomingEvents?: MlhEvent[]
+    pastEvents?: MlhEvent[]
+  }
+}
+
+/** 内嵌 JSON 是写在 HTML 属性里的，尖括号和引号都做过实体转义 */
 function decodeEntities(input: string): string {
   return input
-    .replace(/<!--.*?-->/g, '')
-    .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+    .replace(/&amp;/g, '&')
 }
 
-function metaContent(card: string, prop: string): string | undefined {
-  const match = card.match(new RegExp(`itemProp="${prop}"\\s+content="([^"]*)"`, 'i'))
-  return match ? decodeEntities(match[1]) : undefined
+export function toRawEvent(event: MlhEvent): RawEvent | null {
+  if (!event.name || !event.startsAt) return null
+
+  const id = event.id || event.slug
+  if (!id) return null
+
+  const isOnline = event.formatType === 'digital'
+  const homepage = event.websiteUrl || `https://www.mlh.com/events/${event.slug ?? id}`
+
+  // 线上活动的 venueAddress 是占位值（city/state 都是 "FPH"），只有线下场次可用
+  const address = isOnline
+    ? undefined
+    : [event.venueAddress?.city, event.venueAddress?.state].filter(Boolean).join(', ')
+
+  return {
+    source: 'mlh',
+    source_id: id,
+    source_url: homepage,
+    title: event.name.trim(),
+    organizer: 'Major League Hacking',
+    location: isOnline ? '线上' : address || event.location,
+    is_online: isOnline,
+    start_date: event.startsAt,
+    end_date: event.endsAt,
+    // MLH 不提供报名截止时间，normalize 会回落到开始时间
+    registration_url: homepage,
+    themes: event.formatType === 'hybrid' ? ['线上+线下'] : [],
+    tags: ['MLH'],
+    country_code: isOnline ? undefined : event.venueAddress?.country,
+  }
 }
 
-/** 活动 UUID 出现在素材 CDN 路径里，是 MLH 页面上唯一稳定的机器标识 */
-function extractUuid(card: string): string | undefined {
-  const match = card.match(/\/events\/([0-9a-f-]{16,})\//i)
-  return match?.[1]
-}
+export function parseMlhPage(html: string): RawEvent[] {
+  const match = html.match(PAGE_DATA)
+  if (!match) return []
 
-export function parseMlhEvents(html: string): RawEvent[] {
-  // 赛季页把已结束活动放在 Past Events 之后，只取前半部分避免收录过期活动
-  const pastIndex = html.search(PAST_SECTION)
-  const scope = pastIndex > 0 ? html.slice(0, pastIndex) : html
-
-  const segments = scope.split(EVENT_ANCHOR).slice(1)
-  const events: RawEvent[] = []
-
-  for (const segment of segments) {
-    const card = segment.slice(0, 6000)
-
-    const title =
-      card.match(/<h4[^>]*>([^<]+)<\/h4>/i)?.[1] ??
-      card.match(/<img[^>]+alt="([^"]+?)(?:\s+background)?"/i)?.[1]
-    if (!title) continue
-
-    const startDate = metaContent(card, 'startDate')
-    if (!startDate) continue
-
-    const uuid = extractUuid(card)
-    const href = card.match(/^\s*href="([^"]+)"/)?.[1] ?? metaContent(card, 'url')
-    const url = decodeEntities(href ?? '')
-    if (!url) continue
-
-    const attendance = metaContent(card, 'eventAttendanceMode') ?? ''
-    const isOnline = /online/i.test(attendance)
-
-    const placeName = card.match(/<span itemProp="name">([\s\S]*?)<\/span>/i)?.[1]
-    const location = placeName ? decodeEntities(placeName) : undefined
-
-    events.push({
-      source: 'mlh',
-      source_id: uuid ?? url,
-      source_url: metaContent(card, 'url') ?? url,
-      title: decodeEntities(title),
-      organizer: 'Major League Hacking',
-      location: isOnline ? '线上' : location,
-      is_online: isOnline,
-      start_date: startDate,
-      end_date: metaContent(card, 'endDate'),
-      registration_url: url,
-      tags: ['MLH'],
-      country_code: metaContent(card, 'addressCountry'),
-    })
+  let page: MlhPageData
+  try {
+    page = JSON.parse(decodeEntities(match[1]))
+  } catch {
+    // 页面结构变了就当本轮没抓到，交由上层报告失败，不要抛出中断整轮采集
+    return []
   }
 
-  return events
+  // 只取 upcoming：pastEvents 里都是已结束的场次，对用户没有行动价值
+  return (page.props?.upcomingEvents ?? [])
+    .map(toRawEvent)
+    .filter((event): event is RawEvent => event !== null)
 }
 
 export const mlhSource: EventSource = {
   name: 'mlh',
-  homepage: 'https://mlh.io/seasons',
+  homepage: 'https://www.mlh.com/seasons',
   region: 'overseas',
 
   async fetch({ limit, timeoutMs }: FetchOptions): Promise<SourceResult> {
     const season = currentSeason(new Date())
     try {
       const html = await fetchText(mlhSeasonUrl(season), { timeoutMs })
-      return { source: 'mlh', events: parseMlhEvents(html).slice(0, limit) }
+      const events = parseMlhPage(html)
+      if (events.length === 0) {
+        return {
+          source: 'mlh',
+          events: [],
+          error: '页面中未找到 Inertia 数据（data-page="app"），站点结构可能已变更',
+        }
+      }
+      return { source: 'mlh', events: events.slice(0, limit) }
     } catch (error) {
       return {
         source: 'mlh',
